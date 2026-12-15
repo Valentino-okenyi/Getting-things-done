@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Tracker</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #ffffff;
+    --ink: #1f2a26;
+    --muted: #7a857f;
+    --accent: #1f7a5c;
+    --accent-ink: #ffffff;
+    --line: #e4e0d6;
+    --danger: #b3412f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151a18;
+      --card: #1e2522;
+      --ink: #e9efe9;
+      --muted: #8a968f;
+      --accent: #3fb68b;
+      --accent-ink: #0d1411;
+      --line: #2c3631;
+      --danger: #e0715c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+  main { width: 100%; max-width: 520px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.5px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  form { display: flex; gap: 8px; margin-bottom: 16px; }
+  input[type="text"] {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+  }
+  input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+  }
+  .add {
+    padding: 0 18px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .filters { display: flex; gap: 6px; margin-bottom: 12px; }
+  .filters button {
+    padding: 6px 12px;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .filters button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 8px;
+  }
+  li input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
+  li span { flex: 1; word-break: break-word; }
+  li.done span { text-decoration: line-through; color: var(--muted); }
+  .del { background: transparent; color: var(--muted); font-size: 20px; line-height: 1; padding: 2px 8px; }
+  .del:hover { color: var(--danger); }
+  .empty { text-align: center; color: var(--muted); padding: 28px 0; }
+  footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .clear { background: transparent; color: var(--muted); text-decoration: underline; font-size: 13px; }
+  .clear:hover { color: var(--danger); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Task Tracker</h1>
+  <p class="sub">Small tasks, done one at a time.</p>
+
+  <form id="form">
+    <input id="input" type="text" placeholder="What needs doing?" autocomplete="off" maxlength="120" required>
+    <button class="add" type="submit">Add</button>
+  </form>
+
+  <div class="filters" id="filters">
+    <button data-filter="all" class="active">All</button>
+    <button data-filter="active">Active</button>
+    <button data-filter="done">Done</button>
+  </div>
+
+  <ul id="list"></ul>
+
+  <footer>
+    <span id="count"></span>
+    <button class="clear" id="clear">Clear completed</button>
+  </footer>
+</main>
+
+<script>
+  const KEY = "task-tracker-v1";
+  let tasks = [];
+  let filter = "all";
+
+  try { tasks = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { tasks = []; }
+
+  const form = document.getElementById("form");
+  const input = document.getElementById("input");
+  const list = document.getElementById("list");
+  const count = document.getElementById("count");
+  const filters = document.getElementById("filters");
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch (e) {}
+  }
+
+  function render() {
+    const visible = tasks.filter(t =>
+      filter === "all" ? true : filter === "done" ? t.done : !t.done
+    );
+    list.innerHTML = "";
+    if (visible.length === 0) {
+      const p = document.createElement("li");
+      p.className = "empty";
+      p.style.display = "block";
+      p.style.border = "none";
+      p.style.background = "transparent";
+      p.textContent = tasks.length === 0 ? "Nothing here yet. Add your first task." : "No tasks in this view.";
+      list.appendChild(p);
+    }
+    visible.forEach(t => {
+      const li = document.createElement("li");
+      if (t.done) li.className = "done";
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = t.done;
+      cb.addEventListener("change", () => { t.done = cb.checked; save(); render(); });
+
+      const span = document.createElement("span");
+      span.textContent = t.text;
+
+      const del = document.createElement("button");
+      del.className = "del";
+      del.setAttribute("aria-label", "Delete task");
+      del.textContent = "×";
+      del.addEventListener("click", () => {
+        tasks = tasks.filter(x => x.id !== t.id);
+        save(); render();
+      });
+
+      li.append(cb, span, del);
+      list.appendChild(li);
+    });
+    const left = tasks.filter(t => !t.done).length;
+    count.textContent = left + (left === 1 ? " task left" : " tasks left");
+  }
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    tasks.unshift({ id: Date.now(), text, done: false });
+    input.value = "";
+    save(); render();
+  });
+
+  filters.addEventListener("click", e => {
+    const f = e.target.dataset.filter;
+    if (!f) return;
+    filter = f;
+    [...filters.children].forEach(b => b.classList.toggle("active", b === e.target));
+    render();
+  });
+
+  document.getElementById("clear").addEventListener("click", () => {
+    tasks = tasks.filter(t => !t.done);
+    save(); render();
+  });
+
+  render();
+</script>
+</body>
+</html>
