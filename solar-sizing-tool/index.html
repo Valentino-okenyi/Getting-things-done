@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Sizing Tool</title>
+<style>
+  :root {
+    --bg: #f6f4ee;
+    --card: #ffffff;
+    --ink: #1d2521;
+    --muted: #68746d;
+    --accent: #c9790a;
+    --accent-ink: #ffffff;
+    --line: #e3dfd3;
+    --gen: #d9930f;
+    --load: #3a74c4;
+    --soc: #1f8a5f;
+    --warn: #b3412f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131715;
+      --card: #1b211e;
+      --ink: #e9eeea;
+      --muted: #8d9a92;
+      --accent: #f0a63a;
+      --accent-ink: #1a1203;
+      --line: #2a3430;
+      --gen: #f0b23d;
+      --load: #6aa2ea;
+      --soc: #45c18f;
+      --warn: #e5806b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding: 28px 16px 56px;
+  }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.6px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  button { font: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 8px 14px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.icon { padding: 4px 10px; color: var(--muted); }
+  button.icon:hover { color: var(--warn); }
+  input, select {
+    font: inherit;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    width: 100%;
+  }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+
+  .loads-head, .load-row { display: grid; grid-template-columns: 2fr 1fr 0.8fr 1fr 36px; gap: 8px; align-items: center; }
+  .loads-head { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .load-row { margin-bottom: 8px; }
+  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--ink); font-size: 14px; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .stat { border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .stat .v { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; margin: 2px 0; }
+  .stat .d { font-size: 13px; color: var(--muted); }
+  .verdict { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: color-mix(in srgb, var(--soc) 14%, transparent); }
+  .verdict.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { stroke: var(--line); }
+  .tick { fill: var(--muted); font-size: 11px; }
+  .note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  @media (max-width: 560px) {
+    .loads-head { display: none; }
+    .load-row { grid-template-columns: 1fr 1fr; }
+    .load-row .name { grid-column: 1 / -1; }
+    .load-row .del { grid-column: 1 / -1; justify-self: end; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Solar Sizing Tool</h1>
+  <p class="sub">Size an off-grid solar and battery system: list your loads, get the panels, batteries and controller you need.</p>
+
+  <section class="card">
+    <h2>1. Your loads</h2>
+    <div class="loads-head"><span>Device</span><span>Watts</span><span>Qty</span><span>Hours/day</span><span></span></div>
+    <div id="loads"></div>
+    <div class="row-actions">
+      <button id="addLoad">+ Add load</button>
+      <button id="example">Load example: AI camera station</button>
+      <button id="clearAll">Clear all</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. System settings</h2>
+    <div class="settings">
+      <div><label for="voltage">System voltage</label>
+        <select id="voltage"><option value="12">12 V</option><option value="24">24 V</option><option value="48">48 V</option></select></div>
+      <div><label for="sun">Peak sun hours / day</label><input id="sun" type="number" min="1" max="9" step="0.1" value="5"></div>
+      <div><label for="days">Days of autonomy</label><input id="days" type="number" min="0" max="7" step="0.5" value="1"></div>
+      <div><label for="battType">Battery type · usable charge</label>
+        <select id="battType"><option value="0.5">Lead-acid · 50%</option><option value="0.8">Lithium · 80%</option></select></div>
+      <div><label for="panelW">Panel size (W)</label><input id="panelW" type="number" min="10" step="10" value="200"></div>
+      <div><label for="battAh">Battery size (Ah, 12 V)</label><input id="battAh" type="number" min="5" step="5" value="100"></div>
+      <div><label for="eff">System efficiency (%)</label><input id="eff" type="number" min="40" max="100" step="1" value="75"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="inverter"> My loads are AC and run through an inverter (90% efficient)</label>
+  </section>
+
+  <section class="card" id="resultsCard">
+    <h2>3. What you need</h2>
+    <div class="results" id="results"></div>
+    <p class="verdict" id="verdict"></p>
+  </section>
+
+  <section class="card">
+    <h2>A typical day</h2>
+    <div class="legend">
+      <span><i style="background:var(--gen)"></i>Solar output (Wh per hour)</span>
+      <span><i style="background:var(--load)"></i>Load (Wh per hour)</span>
+      <span><i style="background:var(--soc)"></i>Battery charge (% of usable)</span>
+    </div>
+    <svg id="chart" viewBox="0 0 720 300" role="img" aria-label="Hourly solar output, load and battery charge over a typical day"></svg>
+    <p class="note">Illustrative only: solar output follows a smooth curve from 06:00 to 18:00, the load is spread evenly over 24 hours, and the battery starts the day from its steady-state charge. Cloudy days and uneven loads will differ.</p>
+  </section>
+</main>
+
+<script src="solar.js"></script>
+<script>
+  var KEY = "solar-sizing-v1";
+  var EXAMPLE = [
+    { name: "Raspberry Pi 4 (typical)", watts: 6, qty: 1, hours: 24 },
+    { name: "Touchscreen display (typical)", watts: 3, qty: 1, hours: 24 },
+    { name: "Camera (typical)", watts: 2, qty: 1, hours: 24 },
+    { name: "Speaker, deterrent (typical)", watts: 5, qty: 1, hours: 1 }
+  ];
+  var loads = [];
+  var ids = ["voltage", "sun", "days", "battType", "panelW", "battAh", "eff"];
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved) {
+      loads = saved.loads || [];
+      ids.forEach(function (id) { if (saved.s && saved.s[id] != null) document.getElementById(id).value = saved.s[id]; });
+      document.getElementById("inverter").checked = !!(saved.s && saved.s.inverter);
+    }
+  } catch (e) {}
+  if (!loads.length) loads = EXAMPLE.map(function (l) { return Object.assign({}, l); });
+
+  function save() {
+    var s = { inverter: document.getElementById("inverter").checked };
+    ids.forEach(function (id) { s[id] = document.getElementById(id).value; });
+    try { localStorage.setItem(KEY, JSON.stringify({ loads: loads, s: s })); } catch (e) {}
+  }
+
+  function fmt(n, d) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: d == null ? 0 : d }); }
+
+  function renderLoads() {
+    var box = document.getElementById("loads");
+    box.innerHTML = "";
+    loads.forEach(function (l, i) {
+      var row = document.createElement("div");
+      row.className = "load-row";
+      [["name", "text", "Device name"], ["watts", "number", "Watts"], ["qty", "number", "Qty"], ["hours", "number", "Hours/day"]].forEach(function (f) {
+        var inp = document.createElement("input");
+        inp.type = f[1]; inp.value = l[f[0]]; inp.placeholder = f[2]; inp.setAttribute("aria-label", f[2]);
+        if (f[1] === "number") { inp.min = 0; inp.step = f[0] === "hours" ? 0.5 : 1; if (f[0] === "hours") inp.max = 24; }
+        if (f[0] === "name") { inp.className = "name"; inp.maxLength = 40; }
+        inp.addEventListener("input", function () { l[f[0]] = f[1] === "number" ? inp.value : inp.value; update(); });
+        row.appendChild(inp);
+      });
+      var del = document.createElement("button");
+      del.className = "icon del"; del.textContent = "×"; del.setAttribute("aria-label", "Remove load");
+      del.addEventListener("click", function () { loads.splice(i, 1); renderLoads(); update(); });
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  function stat(k, v, d) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="d">' + d + '</div></div>'; }
+
+  function update() {
+    var inv = document.getElementById("inverter").checked;
+    var r = Solar.size({
+      loads: loads,
+      systemVoltage: document.getElementById("voltage").value,
+      sunHours: document.getElementById("sun").value,
+      autonomyDays: document.getElementById("days").value,
+      dod: document.getElementById("battType").value,
+      systemEff: Number(document.getElementById("eff").value) / 100,
+      useInverter: inv,
+      inverterEff: 0.9,
+      panelWatts: document.getElementById("panelW").value,
+      batteryAh: document.getElementById("battAh").value,
+      batteryVolts: 12
+    });
+
+    var html = "";
+    html += stat("Daily energy", fmt(r.dailyWh) + " Wh", "Loads use " + fmt(r.loadWh) + " Wh" + (inv ? ", plus inverter losses" : "") + ". Peak " + fmt(r.loadW) + " W.");
+    html += stat("Solar panels", r.panels + " × " + fmt(r.params.panelW) + " W", "Needs about " + fmt(r.arrayW) + " W; installing " + fmt(r.installedW) + " W.");
+    html += stat("Battery bank", fmt(r.batteryAh) + " Ah at " + r.params.V + " V", fmt(r.batteryWh) + " Wh total. " + r.batteries + " × " + fmt(r.params.battAh) + " Ah, 12 V (" + r.series + " in series, " + r.parallel + " in parallel).");
+    html += stat("Charge controller", fmt(r.controllerA, 1) + " A", "Array current with a 25% safety margin.");
+    if (inv) html += stat("Inverter", fmt(r.inverterW) + " W", "Peak load with a 25% safety margin.");
+    document.getElementById("results").innerHTML = html;
+
+    var sim = Solar.simulateDay(r);
+    var v = document.getElementById("verdict");
+    if (r.loadWh <= 0) {
+      v.className = "verdict"; v.textContent = "Add at least one load to see a result.";
+    } else if (r.params.days <= 0) {
+      v.className = "verdict warn"; v.textContent = "With 0 days of autonomy there is no battery. Set at least 1 day for a system that works at night.";
+    } else if (sim.minSocPct < 20) {
+      v.className = "verdict warn"; v.textContent = "The battery drops to " + fmt(sim.minSocPct) + "% of usable charge on a typical day. Add panels or battery capacity.";
+    } else {
+      v.className = "verdict"; v.textContent = "On a typical day the battery stays above " + fmt(sim.minSocPct) + "% of its usable charge.";
+    }
+    drawChart(sim);
+    save();
+  }
+
+  function drawChart(sim) {
+    var W = 720, H = 300, L = 44, R = 44, T = 16, B = 34, w = W - L - R, h = H - T - B;
+    var maxWh = 1;
+    sim.hours.forEach(function (p) { maxWh = Math.max(maxWh, p.gen, p.load); });
+    maxWh *= 1.1;
+    var x = function (i) { return L + (w * i) / 23; };
+    var yWh = function (v) { return T + h - (h * v) / maxWh; };
+    var ySoc = function (v) { return T + h - (h * v) / 100; };
+    function path(fn) { return sim.hours.map(function (p, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + fn(p).toFixed(1); }).join(" "); }
+    var s = "";
+    for (var g = 0; g <= 4; g++) {
+      var gy = T + (h * g) / 4;
+      s += '<line class="axis" x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '"/>';
+      s += '<text class="tick" x="' + (L - 6) + '" y="' + (gy + 4) + '" text-anchor="end">' + fmt(maxWh * (1 - g / 4)) + '</text>';
+      s += '<text class="tick" x="' + (W - R + 6) + '" y="' + (gy + 4) + '">' + (100 - g * 25) + '%</text>';
+    }
+    [0, 6, 12, 18, 23].forEach(function (hr) {
+      s += '<text class="tick" x="' + x(hr) + '" y="' + (H - 12) + '" text-anchor="middle">' + (hr < 10 ? "0" : "") + hr + ':00</text>';
+    });
+    s += '<path d="' + path(function (p) { return yWh(p.gen); }) + '" fill="none" stroke="var(--gen)" stroke-width="2.5"/>';
+    s += '<path d="' + path(function (p) { return yWh(p.load); }) + '" fill="none" stroke="var(--load)" stroke-width="2.5" stroke-dasharray="5 4"/>';
+    s += '<path d="' + path(function (p) { return ySoc(p.soc); }) + '" fill="none" stroke="var(--soc)" stroke-width="2.5"/>';
+    document.getElementById("chart").innerHTML = s;
+  }
+
+  document.getElementById("addLoad").addEventListener("click", function () {
+    loads.push({ name: "", watts: 10, qty: 1, hours: 4 }); renderLoads(); update();
+  });
+  document.getElementById("example").addEventListener("click", function () {
+    loads = EXAMPLE.map(function (l) { return Object.assign({}, l); }); renderLoads(); update();
+  });
+  document.getElementById("clearAll").addEventListener("click", function () { loads = []; renderLoads(); update(); });
+  ids.concat(["inverter"]).forEach(function (id) {
+    var el = document.getElementById(id);
+    el.addEventListener("input", update); el.addEventListener("change", update);
+  });
+
+  renderLoads();
+  update();
+</script>
+</body>
+</html>
