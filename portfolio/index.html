@@ -72,6 +72,10 @@
   .project h3 { margin: 0 0 6px; font-size: 17px; }
   .project p { margin: 0 0 14px; color: var(--muted); font-size: 15px; flex: 1; }
   .project .meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .project.featured { grid-column: 1 / -1; }
+  .project img { width: 100%; height: auto; max-height: 340px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 14px; }
+  .project ul { margin: 0 0 14px; padding-left: 18px; color: var(--muted); font-size: 15px; }
+  .project .note { font-size: 13px; color: var(--muted); margin: 0; }
   .project a { color: var(--accent); font-weight: 600; font-size: 14px; text-decoration: none; }
   .project a:hover { text-decoration: underline; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -109,10 +113,19 @@
   <section id="projects">
     <h2>Projects</h2>
     <div class="grid two">
-      <article class="project">
-        <h3>Bird Detection System</h3>
-        <div class="meta">Final-year engineering project</div>
-        <p>An AI-powered system that detects birds. This is my main academic project.</p>
+      <article class="project featured">
+        <img src="images/bird-detection-design.jpg" alt="3D CAD render of the bird detection system: a solar panel and a green electronics enclosure mounted on a tall steel pole" loading="lazy">
+        <h3>AI-Powered Bird Detection and Deterrence System</h3>
+        <div class="meta">Final-year group project · Mechatronic Engineering, University of Nigeria, Nsukka</div>
+        <p>A solar-powered system that protects smallholder maize farms from bird damage. It uses a YOLOv8 model on a Raspberry Pi 4 to detect target species such as the Red-billed Quelea and Pied Crow, then plays an acoustic deterrent. I worked on it as part of a two-person team.</p>
+        <ul>
+          <li>Detection accuracy: 94.8% mAP@0.5 and an F1-score of 0.94</li>
+          <li>Deterrence success rate of about 85% in testing</li>
+          <li>Touchscreen interface (React) running in kiosk mode on the device</li>
+          <li>Hardware designed in Autodesk Inventor, with a solar and battery power system</li>
+        </ul>
+        <!-- TODO: add a demo video link here, e.g. <a href="https://...">Watch the demo →</a> -->
+        <p class="note">This is a hardware prototype that runs on a Raspberry Pi, so there is no hosted live demo.</p>
       </article>
       <article class="project">
         <h3>Task Tracker</h3>
