@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather Widget</title>
+<style>
+  :root {
+    --bg: #e9f1f7;
+    --card: #ffffff;
+    --ink: #172430;
+    --muted: #6b7c8a;
+    --accent: #2b7bd6;
+    --accent-ink: #ffffff;
+    --line: #d9e4ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1820;
+      --card: #172430;
+      --ink: #e7eef4;
+      --muted: #8798a6;
+      --accent: #5aa5f0;
+      --accent-ink: #0b141b;
+      --line: #253644;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+  main { width: 100%; max-width: 440px; }
+  form { display: flex; gap: 8px; margin-bottom: 16px; }
+  input {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
+  .go { padding: 0 18px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px;
+  }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .place { font-size: 20px; font-weight: 600; margin: 0; }
+  .cond { color: var(--muted); margin: 2px 0 0; font-size: 14px; }
+  .units { display: flex; gap: 4px; }
+  .units button {
+    padding: 4px 10px;
+    font-size: 13px;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+  }
+  .units button.active { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  .now { display: flex; align-items: center; gap: 14px; margin: 18px 0; }
+  .icon { font-size: 56px; line-height: 1; }
+  .temp { font-size: 56px; font-weight: 300; letter-spacing: -2px; }
+  .stats { display: flex; gap: 20px; font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+  .stats b { display: block; color: var(--ink); font-size: 15px; font-weight: 600; }
+  .days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
+  .day { text-align: center; font-size: 13px; }
+  .day .d { color: var(--muted); }
+  .day .i { font-size: 24px; margin: 4px 0; }
+  .day .hi { font-weight: 600; }
+  .day .lo { color: var(--muted); }
+  .msg { text-align: center; color: var(--muted); padding: 24px 0; }
+  .err { color: #c0432f; }
+</style>
+</head>
+<body>
+<main>
+  <form id="form">
+    <input id="q" type="text" placeholder="Search a city, e.g. Lagos" autocomplete="off" required>
+    <button class="go" type="submit">Search</button>
+  </form>
+  <div class="card" id="card"><p class="msg">Loading…</p></div>
+</main>
+
+<script>
+  const KEY = "weather-widget-v1";
+  const CODES = {
+    0: ["Clear sky", "☀️"], 1: ["Mostly clear", "🌤️"], 2: ["Partly cloudy", "⛅"], 3: ["Overcast", "☁️"],
+    45: ["Fog", "🌫️"], 48: ["Rime fog", "🌫️"],
+    51: ["Light drizzle", "🌦️"], 53: ["Drizzle", "🌦️"], 55: ["Heavy drizzle", "🌧️"],
+    61: ["Light rain", "🌦️"], 63: ["Rain", "🌧️"], 65: ["Heavy rain", "🌧️"],
+    71: ["Light snow", "🌨️"], 73: ["Snow", "🌨️"], 75: ["Heavy snow", "❄️"],
+    80: ["Rain showers", "🌦️"], 81: ["Rain showers", "🌧️"], 82: ["Violent showers", "⛈️"],
+    95: ["Thunderstorm", "⛈️"], 96: ["Thunderstorm, hail", "⛈️"], 99: ["Thunderstorm, hail", "⛈️"]
+  };
+  const info = c => CODES[c] || ["Unknown", "🌡️"];
+
+  let state = { place: null, unit: "celsius" };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved) state = Object.assign(state, saved);
+  } catch (e) {}
+  if (!state.place) state.place = { name: "Lagos, Nigeria", lat: 6.5244, lon: 3.3792 };
+
+  const card = document.getElementById("card");
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  async function load() {
+    card.innerHTML = '<p class="msg">Loading…</p>';
+    const p = state.place;
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + p.lat + "&longitude=" + p.lon +
+      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto" +
+      "&temperature_unit=" + state.unit;
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error("Weather service error");
+      render(await r.json());
+    } catch (e) {
+      card.innerHTML = '<p class="msg err">Could not load the weather. Check your connection and try again.</p>';
+    }
+  }
+
+  function render(d) {
+    const c = d.current, deg = state.unit === "celsius" ? "°C" : "°F";
+    const [label, icon] = info(c.weather_code);
+    let days = "";
+    d.daily.time.forEach((t, i) => {
+      const name = i === 0 ? "Today" : new Date(t + "T12:00").toLocaleDateString(undefined, { weekday: "short" });
+      days += '<div class="day"><div class="d">' + name + '</div><div class="i">' + info(d.daily.weather_code[i])[1] +
+        '</div><div class="hi">' + Math.round(d.daily.temperature_2m_max[i]) + '°</div><div class="lo">' +
+        Math.round(d.daily.temperature_2m_min[i]) + '°</div></div>';
+    });
+    card.innerHTML =
+      '<div class="top"><div><p class="place"></p><p class="cond">' + label + '</p></div>' +
+      '<div class="units"><button data-u="celsius" class="' + (state.unit === "celsius" ? "active" : "") + '">°C</button>' +
+      '<button data-u="fahrenheit" class="' + (state.unit === "fahrenheit" ? "active" : "") + '">°F</button></div></div>' +
+      '<div class="now"><span class="icon">' + icon + '</span><span class="temp">' + Math.round(c.temperature_2m) + deg + '</span></div>' +
+      '<div class="stats"><div><b>' + Math.round(c.apparent_temperature) + '°</b>Feels like</div>' +
+      '<div><b>' + c.relative_humidity_2m + '%</b>Humidity</div>' +
+      '<div><b>' + Math.round(c.wind_speed_10m) + ' km/h</b>Wind</div></div>' +
+      '<div class="days">' + days + '</div>';
+    card.querySelector(".place").textContent = state.place.name;
+  }
+
+  card.addEventListener("click", e => {
+    const u = e.target.dataset && e.target.dataset.u;
+    if (!u || u === state.unit) return;
+    state.unit = u; save(); load();
+  });
+
+  document.getElementById("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const q = document.getElementById("q").value.trim();
+    if (!q) return;
+    card.innerHTML = '<p class="msg">Searching…</p>';
+    try {
+      const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(q));
+      const j = await r.json();
+      if (!j.results || !j.results.length) {
+        card.innerHTML = '<p class="msg err">No city found for that search.</p>';
+        return;
+      }
+      const g = j.results[0];
+      state.place = { name: g.name + (g.country ? ", " + g.country : ""), lat: g.latitude, lon: g.longitude };
+      save(); load();
+    } catch (err) {
+      card.innerHTML = '<p class="msg err">Search failed. Check your connection and try again.</p>';
+    }
+  });
+
+  load();
+</script>
+</body>
+</html>
